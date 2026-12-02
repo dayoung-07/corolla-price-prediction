@@ -6,6 +6,9 @@ import math
 import joblib
 import pandas as pd
 
+DATA_URL = "https://gedeck.github.io/DS-6030/datasets/homework/ToyotaCorolla.csv.gz"
+FEATURES = ["Age_08_04", "KM", "HP", "Automatic", "Fuel_Type"]
+
 
 def read_number(prompt):
     while True:
@@ -55,10 +58,38 @@ def predict_price(model, vehicle):
 
 def read_menu_choice():
     while True:
-        choice = input("메뉴 선택 (1/2): ").strip()
-        if choice in {"1", "2"}:
+        choice = input("메뉴 선택 (1/2/3): ").strip()
+        if choice in {"1", "2", "3"}:
             return choice
-        print("1 또는 2를 입력해 주세요.")
+        print("1, 2, 3 중 하나를 입력해 주세요.")
+
+
+def recommend_vehicles(model, budget):
+    try:
+        candidates = pd.read_csv(DATA_URL, usecols=FEATURES)
+    except Exception:
+        print("공개 코롤라 데이터를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.")
+        return
+
+    candidates = candidates.dropna().drop_duplicates().copy()
+    candidates["Predicted_Price"] = model.predict(candidates)
+    candidates = candidates[candidates["Predicted_Price"] <= budget]
+    candidates = candidates.sort_values("Predicted_Price", ascending=False).head(5)
+
+    if candidates.empty:
+        print("입력한 예산 이하의 추천 후보가 없습니다.")
+        return
+
+    print("예산에 가까운 추천 후보:")
+    for _, vehicle in candidates.iterrows():
+        automatic = "예" if vehicle["Automatic"] == 1 else "아니요"
+        print(
+            f"연식 {vehicle['Age_08_04']:,.0f}개월 | "
+            f"주행거리 {vehicle['KM']:,.0f} km | "
+            f"마력 {vehicle['HP']:,.0f} | 자동변속기 {automatic} | "
+            f"연료 {vehicle['Fuel_Type']} | "
+            f"예상가 €{vehicle['Predicted_Price']:,.2f}"
+        )
 
 
 def main():
@@ -71,7 +102,14 @@ def main():
 
     print("1. 예상 가격 조회")
     print("2. 매물 가격 비교")
+    print("3. 예산에 맞는 차량 조건 찾기")
     choice = read_menu_choice()
+
+    if choice == "3":
+        budget = read_number("예산 (유로): ")
+        recommend_vehicles(model, budget)
+        return
+
     vehicle = read_vehicle()
     estimated_price = predict_price(model, vehicle)
     print(f"예상 판매 제시가: €{estimated_price:,.2f}")
