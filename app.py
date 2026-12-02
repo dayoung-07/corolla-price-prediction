@@ -39,6 +39,28 @@ def read_fuel_type():
         print("Petrol, Diesel, CNG 중 하나를 입력해 주세요.")
 
 
+def read_vehicle():
+    return pd.DataFrame([{
+        "Age_08_04": read_number("차량 연식 (개월): "),
+        "KM": read_number("주행거리 (km): "),
+        "HP": read_number("마력 (HP): "),
+        "Automatic": read_automatic(),
+        "Fuel_Type": read_fuel_type(),
+    }])
+
+
+def predict_price(model, vehicle):
+    return model.predict(vehicle)[0]
+
+
+def read_menu_choice():
+    while True:
+        choice = input("메뉴 선택 (1/2): ").strip()
+        if choice in {"1", "2"}:
+            return choice
+        print("1 또는 2를 입력해 주세요.")
+
+
 def main():
     model_path = Path(__file__).with_name("model.joblib")
     try:
@@ -47,15 +69,32 @@ def main():
         print("model.joblib을 찾을 수 없습니다. 먼저 'python train.py'를 실행해 주세요.")
         return
 
-    vehicle = pd.DataFrame([{
-        "Age_08_04": read_number("차량 연식 (개월): "),
-        "KM": read_number("주행거리 (km): "),
-        "HP": read_number("마력 (HP): "),
-        "Automatic": read_automatic(),
-        "Fuel_Type": read_fuel_type(),
-    }])
-    estimated_price = model.predict(vehicle)[0]
+    print("1. 예상 가격 조회")
+    print("2. 매물 가격 비교")
+    choice = read_menu_choice()
+    vehicle = read_vehicle()
+    estimated_price = predict_price(model, vehicle)
     print(f"예상 판매 제시가: €{estimated_price:,.2f}")
+
+    if choice == "2":
+        listing_price = read_number("판매자 제시 가격 (유로): ")
+        difference = listing_price - estimated_price
+        print(f"매물 가격: €{listing_price:,.2f}")
+        if difference > 0:
+            comparison = "높습니다"
+        elif difference < 0:
+            comparison = "낮습니다"
+        else:
+            comparison = "같습니다"
+
+        if estimated_price == 0:
+            print(f"예상가와의 차이: €{abs(difference):,.2f}, 백분율 계산 불가 (예상가 0)")
+        else:
+            percentage = abs(difference) / estimated_price * 100
+            print(
+                f"매물 가격은 예상가보다 €{abs(difference):,.2f} "
+                f"({percentage:.2f}%) {comparison}."
+            )
 
 
 if __name__ == "__main__":
